@@ -3,6 +3,27 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Isolated informational-page palette; tool and dashboard themes are unchanged. */
+.information-page {
+  --background: 220 14% 8%;
+  --foreground: 210 20% 96%;
+  --primary: 164 62% 57%;
+  --primary-foreground: 220 14% 8%;
+  --secondary: 220 12% 15%;
+  --secondary-foreground: 210 20% 96%;
+  --muted: 220 12% 15%;
+  --muted-foreground: 215 12% 69%;
+  --border: 220 10% 22%;
+  --input: 220 10% 22%;
+  --ring: 164 62% 57%;
+  --accent: 220 12% 19%;
+  --accent-foreground: 210 20% 96%;
+  --radius: 0.5rem;
+  letter-spacing: 0;
+}
+
+.information-page :is(h1, h2, h3) { letter-spacing: 0; }
+
 @layer base {
   :root {
     --background: 210 40% 2%;

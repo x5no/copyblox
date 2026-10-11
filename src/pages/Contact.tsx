@@ -1,7 +1,9 @@
 
 import React from 'react';
-import Navbar from '@/components/Navbar';
-import { Send } from 'lucide-react';
+import InformationLayout from '@/components/InformationLayout';
+import { MessageSquare, Send } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 
 const Contact = () => {
@@ -11,52 +13,31 @@ const Contact = () => {
   };
 
   return (
-    <div className="min-h-screen bg-blox-gradient">
-      <div className="container mx-auto px-4 py-8">
-        <Navbar />
-        
-        <div className="max-w-2xl mx-auto my-12">
-          <h1 className="text-4xl font-bold mb-8 text-center">Contact Us</h1>
-          
-          <div className="blox-card p-8">
-            <form onSubmit={handleSubmit}>
-              <div className="mb-4">
-                <label className="block text-white mb-2">Name</label>
-                <input 
-                  type="text" 
-                  className="w-full bg-black/30 border border-white/10 rounded-md p-3 text-white focus:outline-none focus:border-blox-teal"
-                  required
-                />
-              </div>
-              
-              <div className="mb-4">
-                <label className="block text-white mb-2">Email</label>
-                <input 
-                  type="email" 
-                  className="w-full bg-black/30 border border-white/10 rounded-md p-3 text-white focus:outline-none focus:border-blox-teal"
-                  required
-                />
-              </div>
-              
-              <div className="mb-6">
-                <label className="block text-white mb-2">Message</label>
-                <textarea 
-                  className="w-full bg-black/30 border border-white/10 rounded-md p-3 text-white focus:outline-none focus:border-blox-teal min-h-[150px]"
-                  required
-                ></textarea>
-              </div>
-              
-              <button 
-                type="submit"
-                className="blox-button w-full justify-center"
-              >
-                Send Message <Send size={18} />
-              </button>
-            </form>
-          </div>
+    <InformationLayout>
+      <div className="grid gap-12 lg:grid-cols-[1fr_1.2fr] lg:gap-24">
+        <div>
+          <MessageSquare className="mb-6 h-8 w-8 text-primary" aria-hidden="true" />
+          <h1 className="mb-5 text-4xl font-semibold sm:text-5xl">Contact us</h1>
+          <p className="max-w-sm leading-7 text-muted-foreground">Questions, feedback, or something on your mind?</p>
+          <Link to="/cookie-policy" className="mt-8 inline-block text-sm text-primary underline underline-offset-4">Read our cookie policy</Link>
         </div>
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div>
+            <label htmlFor="contact-name" className="mb-2 block text-sm font-medium">Name</label>
+            <input id="contact-name" type="text" autoComplete="name" className="h-12 w-full rounded-md border border-input bg-secondary/50 px-4 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring" required />
+          </div>
+          <div>
+            <label htmlFor="contact-email" className="mb-2 block text-sm font-medium">Email</label>
+            <input id="contact-email" type="email" autoComplete="email" className="h-12 w-full rounded-md border border-input bg-secondary/50 px-4 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring" required />
+          </div>
+          <div>
+            <label htmlFor="contact-message" className="mb-2 block text-sm font-medium">Message</label>
+            <textarea id="contact-message" className="min-h-[180px] w-full resize-y rounded-md border border-input bg-secondary/50 p-4 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring" required />
+          </div>
+          <Button type="submit" size="lg" className="w-full sm:w-auto">Send message <Send /></Button>
+        </form>
       </div>
-    </div>
+    </InformationLayout>
   );
 };
 

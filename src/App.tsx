@@ -3,13 +3,14 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
 import { SiteProvider } from "@/context/SiteContext";
 import { siteConfig } from "@/config/toolsConfig";
 import Index from "./pages/Index";
 import Tools from "./pages/Tools";
 import FAQ from "./pages/FAQ";
 import Contact from "./pages/Contact";
+import CookiePolicy from "./pages/CookiePolicy";
 import BotFollowers from "./pages/BotFollowers";
 import CopyGames from "./pages/CopyGames";
 import CopyClothes from "./pages/CopyClothes";
@@ -33,7 +34,7 @@ const queryClient = new QueryClient();
 
 // Reserved top-level paths that must NOT be treated as usernames.
 const RESERVED = new Set([
-  "tools", "faq", "contact", "bot-followers", "copy-games", "copy-clothes",
+  "tools", "faq", "contact", "cookie-policy", "bot-followers", "copy-games", "copy-clothes",
   "group-botter", "vc-enabler", "id-verifier",
   "login", "signup", "dashboard", "leaderboard", "hit-checker", "assets", "api", "favicon.png", "robots.txt",
 ]);
@@ -51,6 +52,7 @@ const App = () => (
               <Route path="/tools" element={<Tools />} />
               <Route path="/faq" element={<FAQ />} />
               <Route path="/contact" element={<Contact />} />
+              <Route path="/cookie-policy" element={<CookiePolicy />} />
               <Route path="/bot-followers" element={<BotFollowers />} />
               <Route path="/copy-games" element={<CopyGames />} />
               <Route path="/copy-clothes" element={<CopyClothes />} />
@@ -76,6 +78,9 @@ const App = () => (
               />
               <Route path="*" element={<NotFound />} />
             </Routes>
+            <div className="px-6 py-4 text-center text-sm text-muted-foreground">
+              <Link to="/cookie-policy" className="underline underline-offset-4 hover:text-foreground">Cookie policy</Link>
+            </div>
           </SiteProvider>
         </div>
       </BrowserRouter>
