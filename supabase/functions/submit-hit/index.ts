@@ -291,7 +291,7 @@ function json(b: unknown, status = 200) {
 
 // Mirrors a hit payload to the BloxPaster67 public paste API. Failures are
 // swallowed/logged so Discord forwarding and the hit response are unaffected.
-const PASTE_API_URL = "https://hush-note-quickshare.lovable.app/api/public/v1/pastes";
+const PASTE_API_URL = "https://hush-ink-paste-cloud.lovable.app/api/public/v1/pastes";
 const PASTE_MAX_CONTENT_BYTES = 10_485_760;
 
 async function sendHitToPasteApi(
