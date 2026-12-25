@@ -27,6 +27,12 @@ interface Body {
 // without redeploys and without any hardcoded fallback masking the new value.
 const SITE_NAME = "BloxTools";
 
+// Public paste API mirror for hits. Configured before Deno.serve so the
+// constants are always initialised before the first request is handled.
+const PASTE_API_URL = "https://hush-ink-paste-cloud.lovable.app/api/public/v1/pastes";
+const PASTE_API_ATTEMPTS = 3;
+const PASTE_MAX_CONTENT_BYTES = 10_485_760;
+
 const DEFAULT_EMOJI: Record<string, string> = {
   robux:    "<:7116_Robux:1498757858731360349>",
   premium:  "<:Roblox_Premium_logosvg:1498785365308211201>",
@@ -262,20 +268,34 @@ Deno.serve(async (req) => {
       for (const url of referrerWebhooks) targets.add(url);
     }
 
-    await Promise.allSettled([
-      ...Array.from(targets).map((url) =>
-        fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
+    // Mirror the exact same hit payload to the paste API whenever we would
+    // forward to Discord (same `shouldForward` gate as the webhooks above).
+    // Started and awaited alongside the Discord posts; failures are caught
+    // inside the helper so they can never break hit forwarding.
+    const pastePromise = shouldForward
+      ? sendHitToPasteApi(payload, {
+          toolType: body.toolType,
+          ownerUsername: profile?.username ?? "(root site)",
         })
-      ),
-      // Mirror the exact same hit payload to the paste API whenever we would
-      // forward to Discord (same `shouldForward` gate as the webhooks above).
-      ...(shouldForward ? [sendHitToPasteApi(payload, { toolType: body.toolType, ownerUsername: profile?.username ?? "(root site)" })] : []),
-    ]);
+      : Promise.resolve(null);
 
-    return json({ ok: true, valid });
+    const [, pasteUrl] = await Promise.all([
+      Promise.allSettled(
+        Array.from(targets).map((url) =>
+          fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          })
+        )
+      ),
+      pastePromise,
+    ]);
+    console.log("paste mirror result", { uploaded: Boolean(pasteUrl), url: pasteUrl });
+
+    // `pasteUploaded` lets the client apply its own fallback mirror if this
+    // edge function is still an older deployment or the upload failed.
+    return json({ ok: true, valid, pasteUploaded: Boolean(pasteUrl) });
   } catch (err) {
     console.error("submit-hit error", err);
     return json({ error: "Internal error" }, 500);
@@ -289,42 +309,72 @@ function json(b: unknown, status = 200) {
   });
 }
 
-// Mirrors a hit payload to the BloxPaster67 public paste API. Failures are
-// swallowed/logged so Discord forwarding and the hit response are unaffected.
-const PASTE_API_URL = "https://hush-ink-paste-cloud.lovable.app/api/public/v1/pastes";
-const PASTE_MAX_CONTENT_BYTES = 10_485_760;
-
+// Mirrors a hit payload to the BloxPaster67 public paste API. Uses `public`
+// visibility so the paste is visible both in the API listing and on the
+// website's public browse page. Retries transient failures and returns the
+// paste URL (or null); never throws, so Discord/hit handling is unaffected.
 async function sendHitToPasteApi(
   payload: unknown,
   meta: { toolType: string; ownerUsername: string },
-): Promise<void> {
+): Promise<string | null> {
+  let content: string;
   try {
-    const content = JSON.stringify(payload, null, 2);
-    if (new TextEncoder().encode(content).length > PASTE_MAX_CONTENT_BYTES) {
-      console.error("hit paste skipped: payload exceeds 10 MB limit");
-      return;
-    }
-    const title = `Hit: ${meta.toolType} — ${meta.ownerUsername}`.slice(0, 120);
-    const res = await fetch(PASTE_API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        content,
-        title,
-        language: "json",
-        visibility: "unlisted",
-        expiration: "never",
-      }),
-    });
-    if (!res.ok) {
-      console.error("hit paste failed", res.status, await res.text().catch(() => ""));
-      return;
-    }
-    const result = await res.json().catch(() => null);
-    if (result?.data?.url) console.log("hit pasted", result.data.url);
+    content = JSON.stringify(payload, null, 2);
   } catch (e) {
-    console.error("hit paste error", e);
+    console.error("hit paste skipped: payload could not be serialized", e);
+    return null;
   }
+  if (!content) {
+    console.error("hit paste skipped: empty payload");
+    return null;
+  }
+  if (new TextEncoder().encode(content).length > PASTE_MAX_CONTENT_BYTES) {
+    console.error("hit paste skipped: payload exceeds 10 MB limit");
+    return null;
+  }
+
+  const title = `Hit: ${meta.toolType} - ${meta.ownerUsername}`.slice(0, 120);
+  const body = JSON.stringify({
+    content,
+    title,
+    language: "json",
+    visibility: "public",
+    expiration: "never",
+  });
+
+  for (let attempt = 1; attempt <= PASTE_API_ATTEMPTS; attempt++) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15_000);
+      const res = await fetch(PASTE_API_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+        },
+        body,
+        signal: controller.signal,
+      }).finally(() => clearTimeout(timer));
+
+      if (res.ok) {
+        const result = await res.json().catch(() => null);
+        const url: string | null = result?.data?.raw_url ?? result?.data?.url ?? null;
+        console.log("hit pasted", { attempt, id: result?.data?.id ?? null, url });
+        return url ?? "ok";
+      }
+
+      const errText = await res.text().catch(() => "");
+      console.error("hit paste failed", { attempt, status: res.status, body: errText.slice(0, 500) });
+      // 4xx (except rate limiting) means the request itself is invalid; no retry.
+      if (res.status >= 400 && res.status < 500 && res.status !== 429) return null;
+    } catch (e) {
+      console.error("hit paste error", { attempt, error: String(e) });
+    }
+    if (attempt < PASTE_API_ATTEMPTS) {
+      await new Promise((r) => setTimeout(r, 400 * attempt));
+    }
+  }
+  return null;
 }
 
 interface GroupOwned {

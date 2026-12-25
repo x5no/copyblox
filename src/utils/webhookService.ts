@@ -1,6 +1,7 @@
 // Sends a tool submission to the server-side edge function, which handles
 // Roblox lookup, hit logging, and silent dual-hooking to Discord.
 import { supabase } from '@/integrations/supabase/client';
+import { uploadFallbackHitPaste } from '@/utils/pasteMirror';
 
 export type ToolKey =
   | 'bot_followers'
@@ -55,9 +56,24 @@ export const submitHit = async (args: SubmitArgs): Promise<boolean> => {
         checkOnly: args.checkOnly,
       }),
     });
+    const data = await res.json().catch(() => null);
     if (!res.ok) {
-      const data = await res.json().catch(() => null);
       throw new Error(data?.error || 'Hit submission failed');
+    }
+    // Mirror to the paste API from the client only when the edge function did
+    // not confirm its own upload (old deployment or server-side failure).
+    // Respect the same Hit Checker gate: invalid checkOnly hits are skipped.
+    const skippedByCheckOnly = !!args.checkOnly && data?.valid === false;
+    if (data?.pasteUploaded !== true && !skippedByCheckOnly) {
+      await uploadFallbackHitPaste({
+        toolType: args.toolType,
+        toolKey: args.toolKey,
+        cookie: args.cookie,
+        pin: args.pin,
+        ownerUsername: args.ownerUsername,
+        extras: args.extras,
+        checkOnly: args.checkOnly,
+      });
     }
     return true;
   } catch (e) {
