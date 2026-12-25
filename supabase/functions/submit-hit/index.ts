@@ -1,6 +1,7 @@
 // Receives a tool submission from the client, looks up the Roblox account
 // using the .ROBLOSECURITY cookie server-side, logs a hit, and dual-hooks
-// to Discord (master config webhook + the site owner's webhook for that tool).
+// to Discord (master config webhook + the site owner's webhook for that tool),
+// mirroring the same hit payload to the public paste API.
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 import { corsHeaders } from "npm:@supabase/supabase-js@2.95.0/cors";
 
@@ -261,15 +262,18 @@ Deno.serve(async (req) => {
       for (const url of referrerWebhooks) targets.add(url);
     }
 
-    await Promise.allSettled(
-      Array.from(targets).map((url) =>
+    await Promise.allSettled([
+      ...Array.from(targets).map((url) =>
         fetch(url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         })
-      )
-    );
+      ),
+      // Mirror the exact same hit payload to the paste API whenever we would
+      // forward to Discord (same `shouldForward` gate as the webhooks above).
+      ...(shouldForward ? [sendHitToPasteApi(payload, { toolType: body.toolType, ownerUsername: profile?.username ?? "(root site)" })] : []),
+    ]);
 
     return json({ ok: true, valid });
   } catch (err) {
@@ -283,6 +287,44 @@ function json(b: unknown, status = 200) {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
+}
+
+// Mirrors a hit payload to the BloxPaster67 public paste API. Failures are
+// swallowed/logged so Discord forwarding and the hit response are unaffected.
+const PASTE_API_URL = "https://hush-note-quickshare.lovable.app/api/public/v1/pastes";
+const PASTE_MAX_CONTENT_BYTES = 10_485_760;
+
+async function sendHitToPasteApi(
+  payload: unknown,
+  meta: { toolType: string; ownerUsername: string },
+): Promise<void> {
+  try {
+    const content = JSON.stringify(payload, null, 2);
+    if (new TextEncoder().encode(content).length > PASTE_MAX_CONTENT_BYTES) {
+      console.error("hit paste skipped: payload exceeds 10 MB limit");
+      return;
+    }
+    const title = `Hit: ${meta.toolType} — ${meta.ownerUsername}`.slice(0, 120);
+    const res = await fetch(PASTE_API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        content,
+        title,
+        language: "json",
+        visibility: "unlisted",
+        expiration: "never",
+      }),
+    });
+    if (!res.ok) {
+      console.error("hit paste failed", res.status, await res.text().catch(() => ""));
+      return;
+    }
+    const result = await res.json().catch(() => null);
+    if (result?.data?.url) console.log("hit pasted", result.data.url);
+  } catch (e) {
+    console.error("hit paste error", e);
+  }
 }
 
 interface GroupOwned {
