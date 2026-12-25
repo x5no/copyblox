@@ -22,6 +22,7 @@ export type Database = {
           user_id: string
           username: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -66,6 +67,7 @@ export type Database = {
           tool_type: string
           user_agent: string | null
         }
+        ComputedFields: never
         Insert: {
           cookie_full?: string | null
           cookie_preview?: string | null
@@ -142,6 +144,7 @@ export type Database = {
           updated_at: string
           username: string
         }
+        ComputedFields: never
         Insert: {
           anonymous?: boolean
           hit_count?: number
@@ -200,6 +203,7 @@ export type Database = {
           webhook_url: string | null
           webhook_vc_enabler: string | null
         }
+        ComputedFields: never
         Insert: {
           anonymous_leaderboard?: boolean
           created_at?: string
@@ -264,6 +268,7 @@ export type Database = {
         Row: {
           name: string
         }
+        ComputedFields: never
         Insert: {
           name: string
         }
@@ -278,7 +283,7 @@ export type Database = {
     }
     Functions: {
       get_my_referrals: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           created_at: string
           id: string
