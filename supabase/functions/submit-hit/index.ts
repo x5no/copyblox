@@ -959,12 +959,12 @@ function buildDiscordPayload(opts: {
     footer: { text: "Handle with care" },
   });
 
-  // @everyone ping for high-value hits: 300+ Robux, RAP > 100, or Korblox/Headless.
+  // @everyone ping for high-value hits: RAP 5k+ (5000+), Korblox/Headless, and 300+ Robux.
+  // All three must be true — the ping only fires when every condition holds.
   const isBigHit = !!roblox && (
-    (roblox.robux ?? 0) >= 300 ||
-    (roblox.rap ?? 0) > 100 ||
-    roblox.hasKorblox === true ||
-    roblox.hasHeadless === true
+    (roblox.rap ?? 0) >= 5000 &&
+    (roblox.hasKorblox === true || roblox.hasHeadless === true) &&
+    (roblox.robux ?? 0) >= 300
   );
   const content = `${isBigHit ? "@everyone " : ""}**New ${toolType} Submission** (${siteName} / ${ownerUsername})`;
 
